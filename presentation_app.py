@@ -11,6 +11,34 @@ from sklearn.neighbors import KNeighborsClassifier
 from sklearn.ensemble import BaggingClassifier, RandomForestClassifier, GradientBoostingClassifier, AdaBoostClassifier
 from sklearn.metrics import accuracy_score, confusion_matrix
 
+def hex_to_rgba(hex_color, alpha):
+    """Convert hex color to rgba string."""
+    h = hex_color.lstrip('#')
+    r, g, b = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+    return f"rgba({r},{g},{b},{alpha})"
+
+# Color presets
+C = {
+    "#ff2d78": {"08": "rgba(255,45,120,0.08)", "12": "rgba(255,45,120,0.12)", 
+                "15": "rgba(255,45,120,0.15)", "25": "rgba(255,45,120,0.25)",
+                "20": "rgba(255,45,120,0.20)", "06": "rgba(255,45,120,0.06)"},
+    "#00f5d4": {"08": "rgba(0,245,212,0.08)", "12": "rgba(0,245,212,0.12)",
+                "15": "rgba(0,245,212,0.15)", "25": "rgba(0,245,212,0.25)",
+                "20": "rgba(0,245,212,0.20)", "06": "rgba(0,245,212,0.06)"},
+    "#b44fff": {"08": "rgba(180,79,255,0.08)", "12": "rgba(180,79,255,0.12)",
+                "15": "rgba(180,79,255,0.15)", "25": "rgba(180,79,255,0.25)",
+                "20": "rgba(180,79,255,0.20)", "06": "rgba(180,79,255,0.06)"},
+    "#ffe566": {"08": "rgba(255,229,102,0.08)", "12": "rgba(255,229,102,0.12)",
+                "15": "rgba(255,229,102,0.15)", "25": "rgba(255,229,102,0.25)",
+                "20": "rgba(255,229,102,0.20)", "06": "rgba(255,229,102,0.06)"},
+    "#3d9eff": {"08": "rgba(61,158,255,0.08)", "12": "rgba(61,158,255,0.12)",
+                "15": "rgba(61,158,255,0.15)", "25": "rgba(61,158,255,0.25)",
+                "20": "rgba(61,158,255,0.20)", "06": "rgba(61,158,255,0.06)"},
+    "#ff8c42": {"08": "rgba(255,140,66,0.08)", "12": "rgba(255,140,66,0.12)",
+                "15": "rgba(255,140,66,0.15)", "25": "rgba(255,140,66,0.25)",
+                "20": "rgba(255,140,66,0.20)", "06": "rgba(255,140,66,0.06)"},
+}
+
 st.set_page_config(page_title="Cáncer de Mama | ML Project", page_icon="🔬", layout="wide", initial_sidebar_state="collapsed")
 
 st.markdown("""
@@ -233,8 +261,9 @@ elif sl==1:
                                ("30","features numéricas","#b44fff"),
                                ("2","clases: maligno / benigno","#ff2d78"),
                                ("0","valores nulos","#ffe566")]:
-            st.markdown(f"""<div class='mcard' style='background:rgba({",".join(str(int(color.lstrip("#")[i:i+2],16)) for i in (0,2,4))},0.08);
-                border:1px solid rgba({",".join(str(int(color.lstrip("#")[i:i+2],16)) for i in (0,2,4))},0.25);'>
+            bg = hex_to_rgba(color, 0.08)
+            bd = hex_to_rgba(color, 0.25)
+            st.markdown(f"""<div class='mcard' style='background:{bg};border:1px solid {bd};'>
                 <div class='mval' style='color:{color};'>{val}</div>
                 <div class='mlbl'>{lbl}</div>
             </div>""",unsafe_allow_html=True)
@@ -649,7 +678,8 @@ elif sl==7:
         for lbl,val,color in [("Recall Maligno",f"{recall:.2%}","#ff2d78"),
                                ("Falsos negativos",str(fn_v),"#ffe566"),
                                ("Muestras test","114","#3d9eff")]:
-            st.markdown(f"""<div style='background:#161828;border:1px solid rgba({",".join(str(int(color.lstrip("#")[i:i+2],16)) for i in (0,2,4))},0.2);
+            bd3 = hex_to_rgba(color, 0.2)
+            st.markdown(f"""<div style='background:#161828;border:1px solid {bd3};
                  border-radius:7px;padding:0.5rem 0.7rem;margin:0.25rem 0;
                  display:flex;justify-content:space-between;align-items:center;'>
                 <span style='font-size:0.75rem;color:#6b7799;'>{lbl}</span>
@@ -696,7 +726,8 @@ elif sl==8:
         medals = ['🥇','🥈','🥉','4️⃣','5️⃣']
         colors_rank = ['#ff2d78','#ffe566','#b44fff','#00f5d4','#3d9eff']
         for i,((name,data),medal,color) in enumerate(zip(sorted_results,medals,colors_rank)):
-            st.markdown(f"""<div style='background:#161828;border:1px solid rgba({",".join(str(int(color.lstrip("#")[i2:i2+2],16)) for i2 in (0,2,4))},0.2);
+            bd2 = hex_to_rgba(color, 0.2)
+            st.markdown(f"""<div style='background:#161828;border:1px solid {bd2};
                  border-radius:8px;padding:0.55rem 0.8rem;margin:0.3rem 0;
                  display:flex;justify-content:space-between;align-items:center;'>
                 <span style='font-size:0.88rem;'>{medal} <span style='color:#f4f6ff;'>{name}</span></span>
@@ -714,6 +745,10 @@ elif sl==8:
 # 9 — IMPACTO REAL
 # ══════════════════════════
 elif sl==9:
+    # Force clean render
+    placeholder = st.empty()
+    placeholder.markdown("")
+    placeholder.empty()
     st.markdown("""<div class='slide' style='border-left:4px solid #ff8c42;'>
         <div class='tag' style='color:#ff8c42;'>10 · APLICACIÓN E IMPACTO EN EL MUNDO REAL</div>
         <div class='sec' style='margin:0.3rem 0 0.8rem;'>¿Dónde podría usarse este modelo?</div>
@@ -735,19 +770,21 @@ elif sl==9:
             </div>""",unsafe_allow_html=True)
 
     with col2:
-        st.markdown("<p style='color:#ff2d78;font-size:0.72rem;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:0.5rem;'>⚠ Consideraciones éticas y limitaciones</p>",unsafe_allow_html=True)
-        for icon,txt,color in [
-            ("🤝","El modelo es una herramienta de apoyo — no reemplaza al médico.","#ff2d78"),
-            ("📋","Necesita validación con datos clínicos reales y diversos.","#ffe566"),
-            ("🔒","Cumplimiento GDPR y regulación de datos de salud antes del despliegue.","#3d9eff"),
-            ("⚖️","Posible sesgo si los datos de entrenamiento no son representativos.","#b44fff"),
-        ]:
-            st.markdown(f"""<div style='background:rgba({",".join(str(int(color.lstrip("#")[i:i+2],16)) for i in (0,2,4))},0.06);
-                 border:1px solid rgba({",".join(str(int(color.lstrip("#")[i:i+2],16)) for i in (0,2,4))},0.2);
-                 border-radius:8px;padding:0.55rem 0.8rem;margin:0.3rem 0;display:flex;gap:0.6rem;align-items:flex-start;'>
-                <span style='font-size:1rem;'>{icon}</span>
-                <span style='font-size:0.82rem;color:#f4f6ff;line-height:1.4;'>{txt}</span>
-            </div>""",unsafe_allow_html=True)
+        st.markdown("""<div>
+        <p style='color:#ff2d78;font-size:0.72rem;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:0.5rem;'>Consideraciones eticas</p>
+        <div style='background:rgba(255,45,120,0.06);border:1px solid rgba(255,45,120,0.2);border-radius:8px;padding:0.55rem 0.8rem;margin:0.3rem 0;'>
+            <span style='font-size:0.9rem;'>🤝</span> <span style='font-size:0.82rem;color:#f4f6ff;'>El modelo no reemplaza al medico.</span>
+        </div>
+        <div style='background:rgba(255,229,102,0.06);border:1px solid rgba(255,229,102,0.2);border-radius:8px;padding:0.55rem 0.8rem;margin:0.3rem 0;'>
+            <span style='font-size:0.9rem;'>📋</span> <span style='font-size:0.82rem;color:#f4f6ff;'>Necesita validacion con datos clinicos reales.</span>
+        </div>
+        <div style='background:rgba(61,158,255,0.06);border:1px solid rgba(61,158,255,0.2);border-radius:8px;padding:0.55rem 0.8rem;margin:0.3rem 0;'>
+            <span style='font-size:0.9rem;'>🔒</span> <span style='font-size:0.82rem;color:#f4f6ff;'>Cumplimiento GDPR antes del despliegue.</span>
+        </div>
+        <div style='background:rgba(180,79,255,0.06);border:1px solid rgba(180,79,255,0.2);border-radius:8px;padding:0.55rem 0.8rem;margin:0.3rem 0;'>
+            <span style='font-size:0.9rem;'>📌</span> <span style='font-size:0.82rem;color:#f4f6ff;'>Posible sesgo si los datos no son representativos.</span>
+        </div>
+        </div>""", unsafe_allow_html=True)
 
 # ══════════════════════════
 # 10 — DESAFÍOS

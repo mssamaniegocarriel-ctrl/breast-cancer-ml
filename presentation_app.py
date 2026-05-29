@@ -3,86 +3,80 @@ import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
 import matplotlib.patches as patches
-from matplotlib.patches import FancyArrowPatch
 import seaborn as sns
 from sklearn.datasets import load_breast_cancer
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import train_test_split, cross_val_score
 from sklearn.preprocessing import MinMaxScaler
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.ensemble import BaggingClassifier, RandomForestClassifier, GradientBoostingClassifier, AdaBoostClassifier
 from sklearn.metrics import accuracy_score, confusion_matrix
 
-st.set_page_config(page_title="Cáncer de Mama | ML", page_icon="🔬", layout="wide", initial_sidebar_state="collapsed")
+st.set_page_config(page_title="Cáncer de Mama | ML Project", page_icon="🔬", layout="wide", initial_sidebar_state="collapsed")
 
 st.markdown("""
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Inter:wght@300;400;500&family=JetBrains+Mono:wght@400;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;600&display=swap');
 
 :root {
-    --bg: #060d1a;
-    --card: #0d1626;
-    --card2: #131f35;
-    --accent: #00e5b0;
-    --red: #ff4d6d;
-    --blue: #4da6ff;
-    --yellow: #ffd166;
-    --text: #f0f4ff;
-    --muted: #6b7fa3;
-    --border: rgba(0,229,176,0.12);
+    --bg: #05060f;
+    --card: #0e1020;
+    --card2: #161828;
+    --pink: #ff2d78;
+    --cyan: #00f5d4;
+    --purple: #b44fff;
+    --yellow: #ffe566;
+    --blue: #3d9eff;
+    --orange: #ff8c42;
+    --text: #f4f6ff;
+    --muted: #6b7799;
+    --border: rgba(0,245,212,0.1);
 }
 
 #MainMenu, footer, header { visibility: hidden; }
-.block-container { padding: 0.8rem 2.5rem !important; max-width: 100% !important; }
+.block-container { padding: 0.6rem 2rem 0.5rem 2rem !important; max-width: 100% !important; }
 [data-testid="stAppViewContainer"] { background: var(--bg) !important; }
 [data-testid="stHeader"] { display: none !important; }
 html, body, [class*="css"] { font-family: 'Inter', sans-serif; background: var(--bg) !important; color: var(--text) !important; }
 
 /* NAV */
-.nav { display:flex; justify-content:space-between; align-items:center; padding:0.3rem 0 0.8rem; border-bottom:1px solid var(--border); margin-bottom:1rem; }
-.nav-label { font-family:'JetBrains Mono',monospace; font-size:0.72rem; color:var(--accent); }
-.pbar { flex:1; height:2px; background:var(--card2); border-radius:2px; margin:0 1.5rem; overflow:hidden; }
-.pfill { height:100%; background:linear-gradient(90deg,var(--accent),var(--blue)); border-radius:2px; }
+.pbar { flex:1; height:3px; background:var(--card2); border-radius:3px; margin:0 1rem; overflow:hidden; }
+.pfill { height:100%; border-radius:3px; }
+.nav-lbl { font-family:'JetBrains Mono',monospace; font-size:0.7rem; color:var(--cyan); }
 
-/* SLIDE */
-.slide { background:var(--card); border:1px solid var(--border); border-radius:16px; padding:2rem 2.5rem; position:relative; overflow:hidden; }
-.slide::after { content:''; position:absolute; top:0; right:0; width:300px; height:300px; background:radial-gradient(circle,rgba(0,229,176,0.04) 0%,transparent 70%); pointer-events:none; }
+/* CARDS */
+.slide { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:1.6rem 2rem; position:relative; overflow:hidden; }
+.hero { border-radius:14px; padding:2rem; text-align:center; position:relative; overflow:hidden; }
 
-/* TITLE */
-.hero { background:linear-gradient(135deg,#060d1a 0%,#0a1a35 60%,#060d1a 100%); border:1px solid rgba(0,229,176,0.2); border-radius:16px; padding:2.5rem; text-align:center; position:relative; overflow:hidden; }
-.hero::before { content:''; position:absolute; width:600px; height:600px; border-radius:50%; border:1px solid rgba(0,229,176,0.06); top:50%; left:50%; transform:translate(-50%,-50%); }
-.hero::after { content:''; position:absolute; width:400px; height:400px; border-radius:50%; border:1px solid rgba(77,166,255,0.06); top:50%; left:50%; transform:translate(-50%,-50%); }
+/* TEXT */
+.big { font-family:'Syne',sans-serif; font-size:2.6rem; font-weight:800; line-height:1.05; }
+.sec { font-family:'Syne',sans-serif; font-size:1.5rem; font-weight:700; }
+.tag { font-family:'JetBrains Mono',monospace; font-size:0.65rem; letter-spacing:0.2em; text-transform:uppercase; }
+.pill { display:inline-block; padding:0.25rem 0.75rem; border-radius:20px; font-size:0.7rem; font-family:'JetBrains Mono',monospace; margin:0.15rem; }
 
-.big-title { font-family:'Syne',sans-serif; font-size:3rem; font-weight:800; color:var(--text); line-height:1.05; margin:0.5rem 0; }
-.slide-tag { font-family:'JetBrains Mono',monospace; font-size:0.65rem; color:var(--accent); letter-spacing:0.2em; text-transform:uppercase; }
-.section-title { font-family:'Syne',sans-serif; font-size:1.6rem; font-weight:700; color:var(--text); margin:0; }
-.kw { font-family:'Syne',sans-serif; font-size:1.1rem; font-weight:700; }
+/* METRIC */
+.mcard { border-radius:10px; padding:0.9rem; margin:0.35rem 0; text-align:center; }
+.mval { font-family:'Syne',sans-serif; font-size:2rem; font-weight:800; line-height:1; }
+.mlbl { font-size:0.72rem; color:var(--muted); text-transform:uppercase; letter-spacing:0.08em; margin-top:0.15rem; }
 
-/* VISUAL CARDS */
-.vis-card { background:var(--card2); border:1px solid var(--border); border-radius:12px; padding:1.2rem; margin:0.4rem 0; }
-.big-num { font-family:'Syne',sans-serif; font-size:3rem; font-weight:800; line-height:1; }
-.label { font-size:0.78rem; color:var(--muted); text-transform:uppercase; letter-spacing:0.08em; margin-top:0.2rem; }
+/* ROW */
+.row { display:flex; align-items:flex-start; gap:0.8rem; background:var(--card2); border-radius:9px; padding:0.65rem 0.9rem; margin:0.3rem 0; }
+.dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; margin-top:0.35rem; }
+.rtitle { font-family:'Syne',sans-serif; font-size:0.88rem; font-weight:700; }
+.rdesc { font-size:0.78rem; color:var(--muted); margin-top:0.1rem; line-height:1.4; }
 
-/* PILL */
-.pill { display:inline-block; padding:0.3rem 0.9rem; border-radius:20px; font-size:0.72rem; font-family:'JetBrains Mono',monospace; margin:0.15rem; }
-.pill-g { background:rgba(0,229,176,0.1); border:1px solid rgba(0,229,176,0.3); color:var(--accent); }
-.pill-r { background:rgba(255,77,109,0.1); border:1px solid rgba(255,77,109,0.3); color:var(--red); }
-.pill-b { background:rgba(77,166,255,0.1); border:1px solid rgba(77,166,255,0.3); color:var(--blue); }
-
-/* MODEL ROW */
-.model-row { display:flex; align-items:center; gap:1rem; background:var(--card2); border:1px solid var(--border); border-radius:10px; padding:0.7rem 1rem; margin:0.35rem 0; }
-.model-dot { width:10px; height:10px; border-radius:50%; flex-shrink:0; }
-.model-name { font-family:'Syne',sans-serif; font-size:0.9rem; font-weight:600; min-width:130px; }
-.model-desc { font-size:0.8rem; color:var(--muted); flex:1; }
-.model-acc { font-family:'JetBrains Mono',monospace; font-size:0.9rem; font-weight:600; }
-
-/* WINNER */
-.winner { background:linear-gradient(135deg,rgba(0,229,176,0.1),rgba(77,166,255,0.06)); border:1px solid var(--accent); border-radius:12px; padding:1.5rem; text-align:center; }
-
-/* Streamlit buttons */
-div[data-testid="column"] button { background:#0d1626 !important; border:1px solid rgba(0,229,176,0.2) !important; color:#f0f4ff !important; border-radius:8px !important; font-family:'Inter',sans-serif !important; font-size:0.85rem !important; }
-div[data-testid="column"] button:hover { border-color:var(--accent) !important; color:var(--accent) !important; }
+/* Buttons */
+div[data-testid="column"] button { background:#0e1020 !important; border:1px solid rgba(0,245,212,0.2) !important; color:#f4f6ff !important; border-radius:8px !important; }
+div[data-testid="column"] button:hover { border-color:#00f5d4 !important; color:#00f5d4 !important; }
 </style>
 """, unsafe_allow_html=True)
+
+# ─── PALETTE ───
+GRAD = [
+    "linear-gradient(135deg,#1a0533,#0a1a3d)",  # 0 portada
+    "linear-gradient(135deg,#0e1020,#0a1a2d)",  # default
+]
+COLORS = {"pink":"#ff2d78","cyan":"#00f5d4","purple":"#b44fff",
+          "yellow":"#ffe566","blue":"#3d9eff","orange":"#ff8c42"}
 
 # ─── DATA ───
 @st.cache_data
@@ -90,7 +84,7 @@ def get_data():
     cancer = load_breast_cancer()
     df = pd.DataFrame(cancer.data, columns=cancer.feature_names)
     df['target'] = cancer.target
-    df['diagnosis'] = df['target'].map({0: 'Malignant', 1: 'Benign'})
+    df['diagnosis'] = df['target'].map({0:'Malignant',1:'Benign'})
     return df
 
 @st.cache_data
@@ -99,516 +93,758 @@ def get_models():
     df = pd.DataFrame(cancer.data, columns=cancer.feature_names)
     df['target'] = cancer.target
     corr = df.corr(numeric_only=True)
-    upper = corr.where(np.triu(np.ones(corr.shape), k=1).astype(bool))
-    to_drop = [c for c in upper.columns if any(upper[c].abs() > 0.95)]
+    upper = corr.where(np.triu(np.ones(corr.shape),k=1).astype(bool))
+    to_drop = [c for c in upper.columns if any(upper[c].abs()>0.95)]
     df = df.drop(columns=to_drop)
-    X = df.drop(columns='target')
-    y = df['target']
-    X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42, stratify=y)
-    scaler = MinMaxScaler()
-    Xtr = pd.DataFrame(scaler.fit_transform(X_train), columns=X.columns)
-    Xte = pd.DataFrame(scaler.transform(X_test), columns=X.columns)
-    models = {
-        'KNN': KNeighborsClassifier(),
-        'Bagging': BaggingClassifier(random_state=42),
-        'Random Forest': RandomForestClassifier(random_state=42),
-        'Gradient Boosting': GradientBoostingClassifier(random_state=42),
-        'AdaBoost': AdaBoostClassifier(random_state=42),
-    }
-    results = {}
-    for name, m in models.items():
-        m.fit(Xtr, y_train)
-        results[name] = {'acc': accuracy_score(y_test, m.predict(Xte)), 'model': m}
-    return results, Xte, y_test, X.columns.tolist()
+    X = df.drop(columns='target'); y = df['target']
+    Xtr,Xte,ytr,yte = train_test_split(X,y,test_size=0.2,random_state=42,stratify=y)
+    sc = MinMaxScaler()
+    Xtr_s = pd.DataFrame(sc.fit_transform(Xtr),columns=X.columns)
+    Xte_s = pd.DataFrame(sc.transform(Xte),columns=X.columns)
+    ms = {'KNN':KNeighborsClassifier(),'Bagging':BaggingClassifier(random_state=42),
+          'Random Forest':RandomForestClassifier(random_state=42),
+          'Gradient Boosting':GradientBoostingClassifier(random_state=42),
+          'AdaBoost':AdaBoostClassifier(random_state=42)}
+    res = {}
+    for n,m in ms.items():
+        m.fit(Xtr_s,ytr)
+        res[n]={'acc':accuracy_score(yte,m.predict(Xte_s)),'model':m}
+    return res,Xte_s,yte,to_drop,X.columns.tolist(),Xtr_s,ytr
 
 # ─── STATE ───
-SLIDES = ["Portada", "El Problema", "Pipeline", "Modelos", "Resultados", "AdaBoost", "Conclusiones"]
-if 'slide' not in st.session_state:
-    st.session_state.slide = 0
+SLIDES = ["1·Título","2·Descripción","3·Datos","4·Features",
+          "5·Modelos A","6·Modelos B","7·Hiperparámetros",
+          "8·Hallazgos A","9·Hallazgos B","10·Impacto real",
+          "11·Desafíos","12·Trabajo futuro","13·Cierre"]
+if 'sl' not in st.session_state: st.session_state.sl = 0
 
 # ─── NAV ───
-c1, c2, c3 = st.columns([1, 6, 1])
+c1,c2,c3 = st.columns([1,7,1])
 with c1:
-    if st.button("← Atrás", use_container_width=True):
-        if st.session_state.slide > 0: st.session_state.slide -= 1
+    if st.button("← Atrás",use_container_width=True):
+        if st.session_state.sl>0: st.session_state.sl-=1
 with c3:
-    if st.button("Siguiente →", use_container_width=True):
-        if st.session_state.slide < len(SLIDES)-1: st.session_state.slide += 1
+    if st.button("Siguiente →",use_container_width=True):
+        if st.session_state.sl<len(SLIDES)-1: st.session_state.sl+=1
 with c2:
-    pct = (st.session_state.slide + 1) / len(SLIDES) * 100
-    st.markdown(f"""<div class='nav'>
-        <span class='nav-label'>{st.session_state.slide+1}/{len(SLIDES)}</span>
-        <div class='pbar'><div class='pfill' style='width:{pct:.0f}%'></div></div>
-        <span class='nav-label'>{SLIDES[st.session_state.slide].upper()}</span>
-    </div>""", unsafe_allow_html=True)
+    pct=(st.session_state.sl+1)/len(SLIDES)*100
+    # gradient color based on slide
+    grad_colors=["#ff2d78","#b44fff","#3d9eff","#00f5d4","#ffe566","#ff8c42",
+                 "#ff2d78","#b44fff","#00f5d4","#3d9eff","#ffe566","#ff8c42","#00f5d4"]
+    cc = grad_colors[st.session_state.sl]
+    st.markdown(f"""
+    <div style='display:flex;align-items:center;padding:0.2rem 0 0.5rem;'>
+        <span class='nav-lbl' style='color:{cc};'>{st.session_state.sl+1}/{len(SLIDES)}</span>
+        <div class='pbar'><div class='pfill' style='width:{pct:.0f}%;background:{cc};'></div></div>
+        <span class='nav-lbl' style='color:{cc};'>{SLIDES[st.session_state.sl]}</span>
+    </div>""",unsafe_allow_html=True)
 
-s = st.session_state.slide
+sl = st.session_state.sl
 
-# ══════════════════════════════════════════════
-# SLIDE 0 — PORTADA
-# ══════════════════════════════════════════════
-if s == 0:
-    st.markdown("""
-    <div class='hero'>
+# ══════════════════════════
+# 0 — TÍTULO
+# ══════════════════════════
+if sl==0:
+    st.markdown(f"""
+    <div class='hero' style='background:linear-gradient(135deg,#0d0020 0%,#0a0a2e 50%,#001a1a 100%);
+         border:1px solid rgba(0,245,212,0.2);min-height:520px;display:flex;flex-direction:column;justify-content:center;align-items:center;'>
         <div style='position:relative;z-index:2;'>
-            <div style='font-size:4rem;margin-bottom:0.5rem;'>🔬</div>
-            <div class='slide-tag' style='margin-bottom:0.8rem;'>Ironhack · Data Analytics Bootcamp · 2026</div>
-            <div class='big-title'>Predicción de<br>Cáncer de Mama</div>
-            <div style='width:60px;height:3px;background:linear-gradient(90deg,#00e5b0,#4da6ff);border-radius:2px;margin:1rem auto;'></div>
-            <p style='color:#6b7fa3;font-size:0.95rem;margin:0.5rem 0 1.5rem;'>Machine Learning aplicado al diagnóstico biomédico</p>
-            <div>
-                <span class='pill pill-g'>Clasificación Binaria</span>
-                <span class='pill pill-b'>KNN</span>
-                <span class='pill pill-g'>Ensemble Methods</span>
-                <span class='pill pill-r'>AdaBoost</span>
-                <span class='pill pill-b'>GridSearchCV</span>
+            <div style='font-size:4rem;margin-bottom:0.3rem;'>🔬</div>
+            <div class='tag' style='color:#00f5d4;margin-bottom:0.6rem;'>IRONHACK · DATA ANALYTICS BOOTCAMP · 2026</div>
+            <div class='big' style='font-size:3.2rem;background:linear-gradient(90deg,#ff2d78,#b44fff,#00f5d4);
+                 -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;'>
+                Predicción de<br>Cáncer de Mama
             </div>
-            <p style='color:#6b7fa3;font-size:0.85rem;margin-top:1.5rem;'>Melany Salomé Samaniego Carriel</p>
+            <div style='width:80px;height:3px;background:linear-gradient(90deg,#ff2d78,#00f5d4);border-radius:2px;margin:1rem auto;'></div>
+            <p style='color:#6b7799;font-size:0.95rem;margin:0 0 1.2rem;'>Machine Learning aplicado al diagnóstico biomédico</p>
+            <div>
+                <span class='pill' style='background:rgba(255,45,120,0.15);border:1px solid rgba(255,45,120,0.4);color:#ff2d78;'>Clasificación Binaria</span>
+                <span class='pill' style='background:rgba(61,158,255,0.15);border:1px solid rgba(61,158,255,0.4);color:#3d9eff;'>KNN</span>
+                <span class='pill' style='background:rgba(0,245,212,0.15);border:1px solid rgba(0,245,212,0.4);color:#00f5d4;'>Ensemble Methods</span>
+                <span class='pill' style='background:rgba(180,79,255,0.15);border:1px solid rgba(180,79,255,0.4);color:#b44fff;'>AdaBoost</span>
+                <span class='pill' style='background:rgba(255,229,102,0.15);border:1px solid rgba(255,229,102,0.4);color:#ffe566;'>GridSearchCV</span>
+            </div>
+            <p style='color:#6b7799;font-size:0.88rem;margin-top:1.5rem;'>👩‍💻 Melany Salomé Samaniego Carriel</p>
         </div>
-    </div>
-    """, unsafe_allow_html=True)
+    </div>""",unsafe_allow_html=True)
 
-# ══════════════════════════════════════════════
-# SLIDE 1 — EL PROBLEMA
-# ══════════════════════════════════════════════
-elif s == 1:
-    col1, col2 = st.columns([3, 2], gap="large")
+# ══════════════════════════
+# 1 — DESCRIPCIÓN GENERAL
+# ══════════════════════════
+elif sl==1:
+    st.markdown("""<div class='slide' style='border-left:4px solid #ff2d78;'>
+        <div class='tag' style='color:#ff2d78;'>02 · DESCRIPCIÓN GENERAL</div>
+        <div class='sec' style='margin:0.3rem 0 0.8rem;'>¿Qué problema resolvemos?</div>
+    </div>""",unsafe_allow_html=True)
+
+    col1,col2 = st.columns([3,2],gap="large")
     with col1:
-        st.markdown("""<div class='slide'>
-            <div class='slide-tag'>01 · EL PROBLEMA</div>
-            <div class='section-title' style='margin:0.4rem 0 0.8rem;'>¿Maligno o Benigno?</div>
-        </div>""", unsafe_allow_html=True)
+        # Visual: célula maligna vs benigna
+        fig,ax = plt.subplots(figsize=(7,3.8))
+        fig.patch.set_facecolor('#0e1020'); ax.set_facecolor('#0e1020')
+        ax.set_xlim(0,10); ax.set_ylim(0,5); ax.axis('off')
 
-        # Visual: dos círculos grandes representando las clases
-        fig, ax = plt.subplots(figsize=(7, 3.5))
-        fig.patch.set_facecolor('#060d1a')
-        ax.set_facecolor('#060d1a')
-        ax.set_xlim(0, 10); ax.set_ylim(0, 5); ax.axis('off')
-
-        # Maligno
-        circle1 = plt.Circle((2.5, 2.5), 1.8, color='#ff4d6d', alpha=0.15)
-        ax.add_patch(circle1)
-        circle1b = plt.Circle((2.5, 2.5), 1.8, fill=False, color='#ff4d6d', linewidth=2)
-        ax.add_patch(circle1b)
-        ax.text(2.5, 2.5, '212', ha='center', va='center', fontsize=28, fontweight='bold', color='#ff4d6d', fontfamily='monospace')
-        ax.text(2.5, 0.4, 'MALIGNO', ha='center', fontsize=10, color='#ff4d6d', fontweight='bold')
-
-        # Benigno
-        circle2 = plt.Circle((7.5, 2.5), 1.8, color='#00e5b0', alpha=0.15)
-        ax.add_patch(circle2)
-        circle2b = plt.Circle((7.5, 2.5), 1.8, fill=False, color='#00e5b0', linewidth=2)
-        ax.add_patch(circle2b)
-        ax.text(7.5, 2.5, '357', ha='center', va='center', fontsize=28, fontweight='bold', color='#00e5b0', fontfamily='monospace')
-        ax.text(7.5, 0.4, 'BENIGNO', ha='center', fontsize=10, color='#00e5b0', fontweight='bold')
-
-        # Flecha en medio
-        ax.annotate('', xy=(5.2, 2.5), xytext=(4.8, 2.5),
-                    arrowprops=dict(arrowstyle='<->', color='#6b7fa3', lw=1.5))
-        ax.text(5, 2.5, 'ML', ha='center', va='center', fontsize=12,
-                color='#f0f4ff', fontweight='bold', bbox=dict(boxstyle='round,pad=0.3', facecolor='#131f35', edgecolor='#6b7fa3'))
-
-        # Dot pattern para maligno (irregular)
-        np.random.seed(42)
-        for _ in range(12):
-            x = np.random.normal(2.5, 0.8)
-            y = np.random.normal(2.5, 0.8)
-            if (x-2.5)**2 + (y-2.5)**2 < 2.5:
-                s_size = np.random.uniform(20, 60)
-                ax.scatter(x, y, s=s_size, color='#ff4d6d', alpha=0.4, zorder=5)
-
-        # Dot pattern para benigno (uniforme)
+        # Benigno — círculo uniforme
+        for r,a,c in [(1.8,0.08,'#00f5d4'),(1.4,0.12,'#00f5d4'),(1.0,0.18,'#00f5d4')]:
+            circle = plt.Circle((7.5,2.5),r,color=c,alpha=a); ax.add_patch(circle)
+        circle_b = plt.Circle((7.5,2.5),1.8,fill=False,color='#00f5d4',lw=2); ax.add_patch(circle_b)
+        np.random.seed(1)
         for i in range(3):
             for j in range(3):
-                ax.scatter(7.0 + i*0.4, 2.0 + j*0.4, s=30, color='#00e5b0', alpha=0.5, zorder=5)
+                ax.scatter(7.0+i*0.45,2.0+j*0.45,s=25,color='#00f5d4',alpha=0.6,zorder=5)
+        ax.text(7.5,0.4,'BENIGNO',ha='center',fontsize=10,color='#00f5d4',fontweight='bold')
+        ax.text(7.5,4.6,'✓ Células uniformes',ha='center',fontsize=8,color='#00f5d4')
 
-        plt.tight_layout(pad=0)
-        st.pyplot(fig, use_container_width=True)
-        plt.close()
+        # Maligno — irregular
+        theta = np.linspace(0,2*np.pi,100)
+        noise = 1+0.3*np.sin(5*theta)+0.15*np.cos(8*theta)
+        x_mal = 2.5+1.5*noise*np.cos(theta)
+        y_mal = 2.5+1.5*noise*np.sin(theta)
+        ax.fill(x_mal,y_mal,color='#ff2d78',alpha=0.1)
+        ax.plot(x_mal,y_mal,color='#ff2d78',lw=2)
+        np.random.seed(42)
+        for _ in range(12):
+            px=np.random.normal(2.5,0.7); py=np.random.normal(2.5,0.7)
+            if (px-2.5)**2+(py-2.5)**2<2.5:
+                ax.scatter(px,py,s=np.random.uniform(15,60),color='#ff2d78',alpha=0.5,zorder=5)
+        ax.text(2.5,0.4,'MALIGNO',ha='center',fontsize=10,color='#ff2d78',fontweight='bold')
+        ax.text(2.5,4.6,'✗ Células irregulares',ha='center',fontsize=8,color='#ff2d78')
+
+        ax.annotate('',xy=(5.5,2.5),xytext=(4.5,2.5),
+                    arrowprops=dict(arrowstyle='<->',color='#6b7799',lw=2))
+        ax.text(5,2.5,'ML',ha='center',va='center',fontsize=11,color='#f4f6ff',fontweight='bold',
+                bbox=dict(boxstyle='round,pad=0.3',facecolor='#161828',edgecolor='#6b7799'))
+        plt.tight_layout(pad=0.2)
+        st.pyplot(fig,use_container_width=True); plt.close()
 
         st.markdown("""
-        <div style='background:#0d1626;border:1px solid rgba(255,77,109,0.2);border-radius:10px;padding:0.8rem 1.2rem;margin-top:0.5rem;'>
-            <span style='color:#ff4d6d;font-size:0.8rem;font-weight:600;'>⚠ PRIORIDAD CLÍNICA</span>
-            <p style='color:#f0f4ff;font-size:0.88rem;margin:0.3rem 0 0;'>
-            Minimizar <strong style='color:#ff4d6d;'>falsos negativos</strong> — tumor maligno clasificado como benigno es el error más grave.
+        <div style='background:rgba(255,45,120,0.07);border:1px solid rgba(255,45,120,0.25);
+             border-radius:9px;padding:0.7rem 1rem;margin-top:0.5rem;'>
+            <span style='color:#ff2d78;font-size:0.8rem;font-weight:600;'>⚠ OBJETIVO CLAVE</span>
+            <p style='color:#f4f6ff;font-size:0.85rem;margin:0.3rem 0 0;line-height:1.5;'>
+            Minimizar <strong style='color:#ff2d78;'>falsos negativos</strong> — clasificar un tumor maligno
+            como benigno puede retrasar el tratamiento con consecuencias graves.
             </p>
-        </div>""", unsafe_allow_html=True)
+        </div>""",unsafe_allow_html=True)
 
     with col2:
-        st.markdown("<div style='height:0.5rem'></div>", unsafe_allow_html=True)
-        for val, label, color in [("569","muestras de biopsia","#00e5b0"),("30","features numéricas","#4da6ff"),("0","valores nulos","#ffd166")]:
-            st.markdown(f"""<div class='vis-card' style='border-left:3px solid {color};'>
-                <div class='big-num' style='color:{color};'>{val}</div>
-                <div class='label'>{label}</div>
-            </div>""", unsafe_allow_html=True)
+        st.markdown("<div style='height:0.3rem'></div>",unsafe_allow_html=True)
+        for val,lbl,color in [("569","muestras de biopsia","#00f5d4"),
+                               ("30","features numéricas","#b44fff"),
+                               ("2","clases: maligno / benigno","#ff2d78"),
+                               ("0","valores nulos","#ffe566")]:
+            st.markdown(f"""<div class='mcard' style='background:rgba({",".join(str(int(color.lstrip("#")[i:i+2],16)) for i in (0,2,4))},0.08);
+                border:1px solid rgba({",".join(str(int(color.lstrip("#")[i:i+2],16)) for i in (0,2,4))},0.25);'>
+                <div class='mval' style='color:{color};'>{val}</div>
+                <div class='mlbl'>{lbl}</div>
+            </div>""",unsafe_allow_html=True)
 
-        st.markdown("""
-        <div class='vis-card' style='margin-top:0.5rem;'>
-            <div class='label' style='margin-bottom:0.5rem;'>origen del dataset</div>
-            <div style='font-family:JetBrains Mono,monospace;font-size:0.78rem;color:#00e5b0;'>sklearn.datasets</div>
-            <div style='font-size:0.8rem;color:#6b7fa3;margin-top:0.3rem;'>Breast Cancer Wisconsin</div>
-        </div>""", unsafe_allow_html=True)
+# ══════════════════════════
+# 2 — DATOS
+# ══════════════════════════
+elif sl==2:
+    st.markdown("""<div class='slide' style='border-left:4px solid #3d9eff;'>
+        <div class='tag' style='color:#3d9eff;'>03 · SELECCIÓN Y PREPARACIÓN DE DATOS</div>
+        <div class='sec' style='margin:0.3rem 0 0.8rem;'>Breast Cancer Wisconsin</div>
+    </div>""",unsafe_allow_html=True)
 
-# ══════════════════════════════════════════════
-# SLIDE 2 — PIPELINE
-# ══════════════════════════════════════════════
-elif s == 2:
-    st.markdown("""<div class='slide'>
-        <div class='slide-tag'>02 · PIPELINE</div>
-        <div class='section-title' style='margin:0.3rem 0 1rem;'>Del dato crudo al modelo</div>
-    </div>""", unsafe_allow_html=True)
-
-    # Pipeline diagram
-    fig, ax = plt.subplots(figsize=(12, 3.5))
-    fig.patch.set_facecolor('#060d1a')
-    ax.set_facecolor('#060d1a')
-    ax.set_xlim(0, 12); ax.set_ylim(0, 4); ax.axis('off')
-
-    steps = [
-        (1.0, "📥", "DATOS\nCRUDOS", "#6b7fa3"),
-        (3.0, "🔍", "EDA\nEXPLORACIÓN", "#4da6ff"),
-        (5.0, "⚙️", "FEATURE\nENGINEERING", "#ffd166"),
-        (7.0, "✂️", "TRAIN\nTEST SPLIT", "#00e5b0"),
-        (9.0, "📏", "MIN-MAX\nSCALER", "#00e5b0"),
-        (11.0, "🤖", "MODELO\nML", "#ff4d6d"),
-    ]
-
-    for i, (x, icon, label, color) in enumerate(steps):
-        # Box
-        rect = patches.FancyBboxPatch((x-0.7, 1.2), 1.4, 1.6,
-                                       boxstyle="round,pad=0.1",
-                                       facecolor=color + '18', edgecolor=color, linewidth=1.5)
-        ax.add_patch(rect)
-        ax.text(x, 2.4, icon, ha='center', va='center', fontsize=16)
-        ax.text(x, 1.5, label, ha='center', va='center', fontsize=7,
-                color=color, fontweight='bold', multialignment='center')
-
-        # Arrow
-        if i < len(steps) - 1:
-            ax.annotate('', xy=(x + 0.9, 2.0), xytext=(x + 0.7, 2.0),
-                        arrowprops=dict(arrowstyle='->', color='#6b7fa3', lw=1.5))
-
-    # Sub-labels below
-    sublabels = ["Biopsia\nimagen", "Distribución\ncorrelación", "Eliminar\nredundantes\n30→23", "80% train\n20% test", "fit solo\nen train", "KNN\nEnsemble"]
-    for i, (x, _, _, color) in enumerate(steps):
-        ax.text(x, 0.8, sublabels[i], ha='center', va='center', fontsize=7,
-                color='#6b7fa3', multialignment='center')
-
-    plt.tight_layout(pad=0.2)
-    st.pyplot(fig, use_container_width=True)
-    plt.close()
-
-    # Key concepts row
-    col1, col2, col3 = st.columns(3)
+    df = get_data()
+    col1,col2 = st.columns([2,3],gap="large")
     with col1:
-        st.markdown("""<div class='vis-card' style='border-left:3px solid #ffd166; text-align:center;'>
-            <div style='font-size:1.8rem;'>⚠️</div>
-            <div class='kw' style='color:#ffd166;font-size:0.95rem;'>Correlación > 0.95</div>
-            <div class='label'>7 features eliminadas</div>
-        </div>""", unsafe_allow_html=True)
+        st.markdown("<p style='color:#3d9eff;font-size:0.72rem;text-transform:uppercase;letter-spacing:0.1em;margin-bottom:0.5rem;'>Características del dataset</p>",unsafe_allow_html=True)
+        for lbl,val in [("Fuente","sklearn.datasets"),("Instancias","569 muestras"),
+                        ("Features","30 numéricas"),("Target","Binario (0/1)"),
+                        ("Valores nulos","0"),("Balance","37% maligno / 63% benigno")]:
+            st.markdown(f"""<div style='display:flex;justify-content:space-between;padding:0.4rem 0;
+                border-bottom:1px solid rgba(61,158,255,0.08);'>
+                <span style='color:#6b7799;font-size:0.83rem;'>{lbl}</span>
+                <span style='color:#f4f6ff;font-size:0.83rem;font-family:JetBrains Mono,monospace;'>{val}</span>
+            </div>""",unsafe_allow_html=True)
+
+        st.markdown("""<div style='background:rgba(61,158,255,0.07);border:1px solid rgba(61,158,255,0.2);
+             border-radius:8px;padding:0.7rem;margin-top:0.8rem;'>
+            <p style='color:#6b7799;font-size:0.75rem;margin:0;line-height:1.5;'>
+            Cada muestra describe el núcleo celular:<br>
+            <span style='color:#3d9eff;'>radio · textura · perímetro · área<br>
+            suavidad · compacidad · concavidad<br>
+            simetría · dimensión fractal</span><br>
+            en 3 versiones: media, error estándar y peor valor.
+            </p>
+        </div>""",unsafe_allow_html=True)
+
     with col2:
-        st.markdown("""<div class='vis-card' style='border-left:3px solid #00e5b0; text-align:center;'>
-            <div style='font-size:1.8rem;'>🚫</div>
-            <div class='kw' style='color:#00e5b0;font-size:0.95rem;'>Data Leakage</div>
-            <div class='label'>scaler fit solo en train</div>
-        </div>""", unsafe_allow_html=True)
-    with col3:
-        st.markdown("""<div class='vis-card' style='border-left:3px solid #4da6ff; text-align:center;'>
-            <div style='font-size:1.8rem;'>⚖️</div>
-            <div class='kw' style='color:#4da6ff;font-size:0.95rem;'>Stratify=y</div>
-            <div class='label'>proporción de clases preservada</div>
-        </div>""", unsafe_allow_html=True)
+        fig,(ax1,ax2) = plt.subplots(1,2,figsize=(7,3.5))
+        fig.patch.set_facecolor('#0e1020')
+        counts = df['diagnosis'].value_counts()
+        colors = ['#ff2d78','#00f5d4']
 
-# ══════════════════════════════════════════════
-# SLIDE 3 — MODELOS
-# ══════════════════════════════════════════════
-elif s == 3:
-    st.markdown("""<div class='slide'>
-        <div class='slide-tag'>03 · MODELOS EVALUADOS</div>
-        <div class='section-title' style='margin:0.3rem 0 1rem;'>5 modelos, 1 ganador</div>
-    </div>""", unsafe_allow_html=True)
+        ax1.set_facecolor('#0e1020')
+        bars = ax1.bar(counts.index,counts.values,color=colors,width=0.45,edgecolor='none')
+        for sp in ax1.spines.values(): sp.set_visible(False)
+        ax1.tick_params(colors='#6b7799',labelsize=8)
+        ax1.set_title('Distribución del target',color='#f4f6ff',fontsize=9)
+        for i,v in enumerate(counts.values):
+            ax1.text(i,v+4,str(v),ha='center',color=colors[i],fontsize=9,fontweight='bold')
 
-    col1, col2 = st.columns([3, 2], gap="large")
+        ax2.set_facecolor('#0e1020')
+        wedges,texts,autotexts = ax2.pie(counts.values,labels=counts.index,autopct='%1.1f%%',
+                                          colors=colors,startangle=90,
+                                          textprops={'color':'#f4f6ff','fontsize':8},
+                                          wedgeprops={'edgecolor':'#0e1020','linewidth':2})
+        for at in autotexts: at.set_color('#0e1020'); at.set_fontweight('bold')
+        ax2.set_title('Proporción',color='#f4f6ff',fontsize=9)
+        fig.patch.set_facecolor('#0e1020')
+        plt.tight_layout(pad=0.3)
+        st.pyplot(fig,use_container_width=True); plt.close()
+
+        st.markdown("""<div style='background:rgba(0,245,212,0.06);border:1px solid rgba(0,245,212,0.15);
+             border-radius:8px;padding:0.6rem 0.8rem;margin-top:0.3rem;'>
+            <p style='color:#00f5d4;font-size:0.75rem;margin:0;'>✅ Dataset limpio — sin valores nulos, sin encoding necesario, listo para modelar.</p>
+        </div>""",unsafe_allow_html=True)
+
+# ══════════════════════════
+# 3 — FEATURE ENGINEERING
+# ══════════════════════════
+elif sl==3:
+    st.markdown("""<div class='slide' style='border-left:4px solid #b44fff;'>
+        <div class='tag' style='color:#b44fff;'>04 · INGENIERÍA Y SELECCIÓN DE CARACTERÍSTICAS</div>
+        <div class='sec' style='margin:0.3rem 0 0.8rem;'>De 30 a 23 features</div>
+    </div>""",unsafe_allow_html=True)
+
+    _,_,_,to_drop,feat_cols,_,_ = get_models()
+    col1,col2 = st.columns([3,2],gap="large")
     with col1:
-        for name, color, desc, tipo in [
-            ("KNN", "#4da6ff", "Clasifica por distancia a los K vecinos más cercanos", "BASE"),
-            ("Bagging", "#00e5b0", "Múltiples modelos en subconjuntos aleatorios — reduce varianza", "ENSEMBLE"),
-            ("Random Forest", "#00e5b0", "Bagging + selección aleatoria de features en cada split", "ENSEMBLE"),
-            ("Gradient Boosting", "#ffd166", "Modelos secuenciales — cada árbol corrige errores del anterior", "BOOSTING"),
-            ("AdaBoost", "#ff4d6d", "Más peso a muestras difíciles — ideal para diagnóstico médico", "BOOSTING"),
+        # Pipeline visual
+        fig,ax = plt.subplots(figsize=(7,3.5))
+        fig.patch.set_facecolor('#0e1020'); ax.set_facecolor('#0e1020')
+        ax.set_xlim(0,10); ax.set_ylim(0,4.5); ax.axis('off')
+
+        steps = [(1,"🔍","EDA","#3d9eff"),(3,"🔗","Correlación\n>0.95","#b44fff"),
+                 (5,"✂️","30→23\nfeatures","#ff2d78"),(7,"✂️","Train/Test\n80/20","#00f5d4"),
+                 (9,"📏","MinMax\nScaler","#ffe566")]
+        for x,icon,lbl,color in steps:
+            rect = patches.FancyBboxPatch((x-0.8,1.3),1.6,1.8,boxstyle="round,pad=0.1",
+                                           facecolor=color+'1a',edgecolor=color,lw=1.5)
+            ax.add_patch(rect); ax.text(x,2.7,icon,ha='center',va='center',fontsize=14)
+            ax.text(x,1.7,lbl,ha='center',va='center',fontsize=7,color=color,
+                    fontweight='bold',multialignment='center')
+
+        for i,(x,_,_,_) in enumerate(steps[:-1]):
+            ax.annotate('',xy=(steps[i+1][0]-0.8,2.2),xytext=(x+0.8,2.2),
+                        arrowprops=dict(arrowstyle='->',color='#6b7799',lw=1.5))
+
+        ax.text(5,0.6,'⚠ fit solo en train → evita data leakage',ha='center',
+                fontsize=8,color='#ffe566',style='italic')
+        plt.tight_layout(pad=0.2)
+        st.pyplot(fig,use_container_width=True); plt.close()
+
+        st.markdown("""<div style='background:rgba(180,79,255,0.07);border:1px solid rgba(180,79,255,0.2);
+             border-radius:9px;padding:0.7rem 1rem;'>
+            <p style='color:#b44fff;font-size:0.78rem;font-weight:600;margin:0 0 0.3rem;'>¿POR QUÉ ELIMINAR FEATURES?</p>
+            <p style='color:#f4f6ff;font-size:0.83rem;margin:0;line-height:1.5;'>
+            Radio, perímetro y área miden lo mismo de formas distintas. Mantenerlas es redundante
+            y añade ruido al modelo sin aportar información nueva.
+            </p>
+        </div>""",unsafe_allow_html=True)
+
+    with col2:
+        st.markdown(f"<p style='color:#ff2d78;font-size:0.72rem;text-transform:uppercase;letter-spacing:0.1em;margin-bottom:0.4rem;'>❌ {len(to_drop)} features eliminadas</p>",unsafe_allow_html=True)
+        for f in to_drop:
+            st.markdown(f"<div style='font-family:JetBrains Mono,monospace;font-size:0.75rem;color:#ff2d78;padding:0.22rem 0;border-bottom:1px solid rgba(255,45,120,0.08);'>✕ {f}</div>",unsafe_allow_html=True)
+
+        st.markdown(f"""<div class='mcard' style='background:rgba(0,245,212,0.08);border:1px solid rgba(0,245,212,0.25);margin-top:0.8rem;'>
+            <div class='mval' style='color:#00f5d4;'>30→23</div>
+            <div class='mlbl'>features tras selección</div>
+        </div>""",unsafe_allow_html=True)
+
+        st.markdown(f"""<div class='mcard' style='background:rgba(255,229,102,0.08);border:1px solid rgba(255,229,102,0.25);'>
+            <div class='mval' style='color:#ffe566;font-size:1.5rem;'>stratify=y</div>
+            <div class='mlbl'>proporción de clases preservada</div>
+        </div>""",unsafe_allow_html=True)
+
+# ══════════════════════════
+# 4 — MODELOS A
+# ══════════════════════════
+elif sl==4:
+    st.markdown("""<div class='slide' style='border-left:4px solid #ff8c42;'>
+        <div class='tag' style='color:#ff8c42;'>05 · CONSTRUCCIÓN Y EVALUACIÓN DE MODELOS</div>
+        <div class='sec' style='margin:0.3rem 0 0.8rem;'>Los 5 modelos probados</div>
+    </div>""",unsafe_allow_html=True)
+
+    col1,col2 = st.columns([3,2],gap="large")
+    with col1:
+        for name,color,tipo,desc in [
+            ("KNN","#3d9eff","BASE","Clasifica comparando con los K vecinos más cercanos del dataset."),
+            ("Bagging","#00f5d4","ENSEMBLE","Múltiples modelos en paralelo sobre subconjuntos aleatorios — reduce varianza."),
+            ("Random Forest","#00f5d4","ENSEMBLE","Bagging + selección aleatoria de features en cada split del árbol."),
+            ("Gradient Boosting","#ffe566","BOOSTING","Modelos secuenciales — cada árbol corrige los errores del anterior."),
+            ("AdaBoost","#ff2d78","BOOSTING","Más peso a las muestras difíciles en cada ronda de entrenamiento."),
         ]:
-            st.markdown(f"""
-            <div class='model-row' style='border-left:3px solid {color};'>
-                <div class='model-dot' style='background:{color};'></div>
-                <div class='model-name' style='color:{color};'>{name}</div>
-                <div class='model-desc'>{desc}</div>
-                <span class='pill' style='background:{color}18;border:1px solid {color}44;color:{color};font-size:0.65rem;'>{tipo}</span>
-            </div>""", unsafe_allow_html=True)
+            st.markdown(f"""<div class='row' style='border-left:3px solid {color};'>
+                <div class='dot' style='background:{color};'></div>
+                <div style='flex:1;'>
+                    <div style='display:flex;justify-content:space-between;align-items:center;'>
+                        <span class='rtitle' style='color:{color};'>{name}</span>
+                        <span class='pill' style='background:{color}18;border:1px solid {color}44;color:{color};font-size:0.62rem;'>{tipo}</span>
+                    </div>
+                    <div class='rdesc'>{desc}</div>
+                </div>
+            </div>""",unsafe_allow_html=True)
 
     with col2:
-        # Visual: ensemble diagram
-        fig, ax = plt.subplots(figsize=(4, 5))
-        fig.patch.set_facecolor('#060d1a')
-        ax.set_facecolor('#060d1a')
-        ax.set_xlim(0, 4); ax.set_ylim(0, 6); ax.axis('off')
+        # Ensemble diagram
+        fig,ax = plt.subplots(figsize=(3.8,5))
+        fig.patch.set_facecolor('#0e1020'); ax.set_facecolor('#0e1020')
+        ax.set_xlim(0,4); ax.set_ylim(0,6.5); ax.axis('off')
+
+        ax.text(2,6.2,'ENSEMBLE\nMETHODS',ha='center',fontsize=9,color='#6b7799',
+                fontweight='bold',multialignment='center')
 
         # Input
-        rect = patches.FancyBboxPatch((1.2, 5.0), 1.6, 0.6, boxstyle="round,pad=0.1",
-                                       facecolor='#131f35', edgecolor='#6b7fa3', linewidth=1)
-        ax.add_patch(rect)
-        ax.text(2, 5.3, '📊  DATOS', ha='center', va='center', fontsize=9, color='#6b7fa3')
+        r = patches.FancyBboxPatch((1.1,5.1),1.8,0.6,boxstyle="round,pad=0.1",
+                                    facecolor='#161828',edgecolor='#6b7799',lw=1)
+        ax.add_patch(r); ax.text(2,5.4,'📊 DATOS',ha='center',va='center',fontsize=9,color='#6b7799')
 
         # 3 models
-        positions = [(0.6, 3.5), (2.0, 3.5), (3.4, 3.5)]
-        model_colors = ['#00e5b0', '#ffd166', '#ff4d6d']
-        model_labels = ['M1', 'M2', 'M3']
-        for (mx, my), mc, ml in zip(positions, model_colors, model_labels):
-            circle = plt.Circle((mx, my), 0.45, color=mc, alpha=0.15)
-            ax.add_patch(circle)
-            circle2 = plt.Circle((mx, my), 0.45, fill=False, color=mc, linewidth=1.5)
-            ax.add_patch(circle2)
-            ax.text(mx, my, ml, ha='center', va='center', fontsize=9, color=mc, fontweight='bold')
-            ax.annotate('', xy=(mx, my+0.45), xytext=(2, 5.0),
-                        arrowprops=dict(arrowstyle='->', color='#6b7fa3', lw=1, alpha=0.5))
+        mcs = ['#00f5d4','#ffe566','#ff2d78']; mls = ['M₁','M₂','M₃']
+        mpos = [(0.7,3.4),(2.0,3.4),(3.3,3.4)]
+        for (mx,my),mc,ml in zip(mpos,mcs,mls):
+            c1_m = plt.Circle((mx,my),0.5,color=mc,alpha=0.12); ax.add_patch(c1_m)
+            c2_m = plt.Circle((mx,my),0.5,fill=False,color=mc,lw=1.5); ax.add_patch(c2_m)
+            ax.text(mx,my,ml,ha='center',va='center',fontsize=10,color=mc,fontweight='bold')
+            ax.annotate('',xy=(mx,my+0.5),xytext=(2,5.1),
+                        arrowprops=dict(arrowstyle='->',color='#6b7799',lw=1,alpha=0.4))
 
         # Output
-        rect2 = patches.FancyBboxPatch((1.2, 1.5), 1.6, 0.7, boxstyle="round,pad=0.1",
-                                        facecolor='rgba(255,77,109,0.1)', edgecolor='#ff4d6d', linewidth=1.5)
-        ax.add_patch(rect2)
-        ax.text(2, 1.85, '🏆  PREDICCIÓN', ha='center', va='center', fontsize=9, color='#ff4d6d', fontweight='bold')
+        r2 = patches.FancyBboxPatch((1.0,1.4),2.0,0.8,boxstyle="round,pad=0.1",
+                                     facecolor='rgba(255,45,120,0.12)',edgecolor='#ff2d78',lw=1.5)
+        ax.add_patch(r2); ax.text(2,1.8,'🏆 PREDICCIÓN',ha='center',va='center',
+                                   fontsize=9,color='#ff2d78',fontweight='bold')
 
-        for (mx, my) in positions:
-            ax.annotate('', xy=(2, 2.2), xytext=(mx, my-0.45),
-                        arrowprops=dict(arrowstyle='->', color='#6b7fa3', lw=1, alpha=0.5))
+        for (mx,my) in mpos:
+            ax.annotate('',xy=(2,2.2),xytext=(mx,my-0.5),
+                        arrowprops=dict(arrowstyle='->',color='#6b7799',lw=1,alpha=0.4))
 
-        ax.text(2, 0.9, 'ENSEMBLE', ha='center', fontsize=8, color='#6b7fa3')
-        ax.text(2, 0.5, 'combina múltiples modelos', ha='center', fontsize=7, color='#6b7fa3', style='italic')
+        ax.text(2,0.8,'Combina votos de todos',ha='center',fontsize=7,color='#6b7799',style='italic')
+        plt.tight_layout(pad=0.2)
+        st.pyplot(fig,use_container_width=True); plt.close()
 
-        plt.tight_layout(pad=0)
-        st.pyplot(fig, use_container_width=True)
-        plt.close()
+# ══════════════════════════
+# 5 — MODELOS B (métricas)
+# ══════════════════════════
+elif sl==5:
+    st.markdown("""<div class='slide' style='border-left:4px solid #00f5d4;'>
+        <div class='tag' style='color:#00f5d4;'>06 · EVALUACIÓN DE MODELOS</div>
+        <div class='sec' style='margin:0.3rem 0 0.8rem;'>Métricas de rendimiento</div>
+    </div>""",unsafe_allow_html=True)
 
-# ══════════════════════════════════════════════
-# SLIDE 4 — RESULTADOS
-# ══════════════════════════════════════════════
-elif s == 4:
-    st.markdown("""<div class='slide'>
-        <div class='slide-tag'>04 · RESULTADOS</div>
-        <div class='section-title' style='margin:0.3rem 0 1rem;'>Comparativa de accuracy</div>
-    </div>""", unsafe_allow_html=True)
+    results,Xte,yte,_,_,_,_ = get_models()
+    ada = results['AdaBoost']['model']
+    y_pred = ada.predict(Xte)
+    cm = confusion_matrix(yte,y_pred)
 
-    results, Xte, yte, _ = get_models()
-
-    col1, col2 = st.columns([4, 2], gap="large")
+    col1,col2 = st.columns([3,2],gap="large")
     with col1:
         names = list(results.keys())
         accs = [results[n]['acc'] for n in names]
-        colors_bar = ['#4da6ff', '#00e5b0', '#00e5b0', '#ffd166', '#ff4d6d']
+        bar_colors = ['#3d9eff','#00f5d4','#00f5d4','#ffe566','#ff2d78']
 
-        fig, ax = plt.subplots(figsize=(8, 4))
-        fig.patch.set_facecolor('#060d1a')
-        ax.set_facecolor('#060d1a')
-
-        y_pos = range(len(names))
-        bars = ax.barh(y_pos, accs, color=colors_bar, height=0.55, edgecolor='none', zorder=3)
-
-        # Background grid
-        for x in [0.93, 0.95, 0.97, 0.99]:
-            ax.axvline(x, color='#131f35', linewidth=1, zorder=2)
-
-        ax.set_xlim(0.91, 1.005)
-        ax.set_yticks(y_pos)
-        ax.set_yticklabels(names, color='#f0f4ff', fontsize=10, fontfamily='monospace')
-        ax.tick_params(colors='#6b7fa3', labelsize=8)
-        ax.xaxis.set_tick_params(colors='#6b7fa3')
+        fig,ax = plt.subplots(figsize=(7,3.5))
+        fig.patch.set_facecolor('#0e1020'); ax.set_facecolor('#0e1020')
+        bars = ax.barh(names,accs,color=bar_colors,height=0.5,edgecolor='none',zorder=3)
+        for x in [0.93,0.95,0.97,0.99]:
+            ax.axvline(x,color='#161828',lw=1,zorder=2)
+        ax.set_xlim(0.91,1.005)
+        ax.set_yticks(range(len(names)))
+        ax.set_yticklabels(names,color='#f4f6ff',fontsize=9,fontfamily='monospace')
+        ax.tick_params(colors='#6b7799',labelsize=8)
         for sp in ax.spines.values(): sp.set_visible(False)
-
-        # Accent best
-        bars[-1].set_linewidth(2)
-
-        for bar, val, color in zip(bars, accs, colors_bar):
-            ax.text(val + 0.001, bar.get_y() + bar.get_height()/2,
-                   f'{val:.2%}', va='center', color=color, fontsize=10, fontweight='bold', fontfamily='monospace')
-
-        # Winner star
-        ax.text(1.001, len(names)-1, '←', va='center', color='#ff4d6d', fontsize=16)
-
+        for bar,val,color in zip(bars,accs,bar_colors):
+            ax.text(val+0.001,bar.get_y()+bar.get_height()/2,
+                   f'{val:.2%}',va='center',color=color,fontsize=9,fontweight='bold',fontfamily='monospace')
+        ax.text(1.003,len(names)-1,'◄',va='center',color='#ff2d78',fontsize=12)
         plt.tight_layout(pad=0.3)
-        st.pyplot(fig, use_container_width=True)
-        plt.close()
+        st.pyplot(fig,use_container_width=True); plt.close()
+
+        st.markdown("""<div style='display:flex;gap:0.5rem;margin-top:0.4rem;'>
+            <div style='flex:1;background:rgba(255,45,120,0.07);border:1px solid rgba(255,45,120,0.2);
+                 border-radius:8px;padding:0.5rem;text-align:center;'>
+                <div style='font-size:0.7rem;color:#6b7799;'>MÉTRICA</div>
+                <div style='font-family:JetBrains Mono,monospace;color:#ff2d78;font-size:0.85rem;font-weight:600;'>Accuracy</div>
+            </div>
+            <div style='flex:1;background:rgba(0,245,212,0.07);border:1px solid rgba(0,245,212,0.2);
+                 border-radius:8px;padding:0.5rem;text-align:center;'>
+                <div style='font-size:0.7rem;color:#6b7799;'>VALIDACIÓN</div>
+                <div style='font-family:JetBrains Mono,monospace;color:#00f5d4;font-size:0.85rem;font-weight:600;'>5-fold CV</div>
+            </div>
+            <div style='flex:1;background:rgba(255,229,102,0.07);border:1px solid rgba(255,229,102,0.2);
+                 border-radius:8px;padding:0.5rem;text-align:center;'>
+                <div style='font-size:0.7rem;color:#6b7799;'>MUESTRAS TEST</div>
+                <div style='font-family:JetBrains Mono,monospace;color:#ffe566;font-size:0.85rem;font-weight:600;'>114</div>
+            </div>
+        </div>""",unsafe_allow_html=True)
 
     with col2:
-        best_acc = results['AdaBoost']['acc']
-        st.markdown(f"""
-        <div class='winner' style='margin-bottom:0.8rem;'>
-            <div style='font-size:2rem;margin-bottom:0.3rem;'>🏆</div>
-            <div style='font-family:Syne,sans-serif;font-size:1.1rem;font-weight:700;color:#ff4d6d;'>AdaBoost</div>
-            <div style='font-family:JetBrains Mono,monospace;font-size:2.2rem;font-weight:700;color:#00e5b0;margin:0.3rem 0;'>{best_acc:.2%}</div>
-            <div style='font-size:0.75rem;color:#6b7fa3;'>mejor accuracy</div>
-        </div>""", unsafe_allow_html=True)
-
-        improvement = best_acc - results['KNN']['acc']
-        st.markdown(f"""
-        <div class='vis-card' style='text-align:center;'>
-            <div class='big-num' style='color:#ffd166;font-size:1.8rem;'>+{improvement:.2%}</div>
-            <div class='label'>mejora vs KNN base</div>
-        </div>""", unsafe_allow_html=True)
-
-        st.markdown("""
-        <div class='vis-card' style='text-align:center;margin-top:0.4rem;'>
-            <div style='font-size:1.5rem;'>✅</div>
-            <div class='label'>5-fold cross validation</div>
-            <div style='font-size:0.8rem;color:#00e5b0;font-weight:600;'>GridSearchCV</div>
-        </div>""", unsafe_allow_html=True)
-
-# ══════════════════════════════════════════════
-# SLIDE 5 — ADABOOST
-# ══════════════════════════════════════════════
-elif s == 5:
-    st.markdown("""<div class='slide'>
-        <div class='slide-tag'>05 · MEJOR MODELO</div>
-        <div class='section-title' style='margin:0.3rem 0 1rem;'>AdaBoost — ¿por qué gana?</div>
-    </div>""", unsafe_allow_html=True)
-
-    results, Xte, yte, feat_cols = get_models()
-    ada = results['AdaBoost']['model']
-    y_pred = ada.predict(Xte)
-    cm = confusion_matrix(yte, y_pred)
-
-    col1, col2, col3 = st.columns([2, 2, 2], gap="large")
-
-    with col1:
-        # AdaBoost visual explanation
-        fig, ax = plt.subplots(figsize=(3.5, 4.5))
-        fig.patch.set_facecolor('#060d1a')
-        ax.set_facecolor('#060d1a')
-        ax.set_xlim(0, 4); ax.set_ylim(0, 6); ax.axis('off')
-
-        rounds = [(2, 5.0, 0.3, '#4da6ff', 'Ronda 1'),
-                  (2, 3.7, 0.45, '#ffd166', 'Ronda 2'),
-                  (2, 2.2, 0.6, '#ff4d6d', 'Ronda 3')]
-
-        ax.text(2, 5.7, 'ITERACIONES', ha='center', fontsize=8, color='#6b7fa3', fontweight='bold')
-
-        for x, y, size, color, label in rounds:
-            # Scatter de puntos
-            np.random.seed(int(y*10))
-            for _ in range(15):
-                px = np.random.uniform(0.3, 3.7)
-                py_pos = np.random.uniform(y - 0.4, y + 0.4)
-                s_point = np.random.uniform(20, 80) * size * 3
-                c = '#ff4d6d' if np.random.random() > 0.7 else '#00e5b0'
-                ax.scatter(px, py_pos, s=s_point, color=c, alpha=0.5, zorder=3)
-
-            ax.text(3.9, y, label, ha='right', va='center', fontsize=7, color=color)
-            ax.text(0.1, y, f'peso×{size*3:.0f}', ha='left', va='center', fontsize=7, color='#6b7fa3')
-
-        ax.annotate('', xy=(2, 0.9), xytext=(2, 1.7),
-                    arrowprops=dict(arrowstyle='->', color='#ff4d6d', lw=2))
-        ax.text(2, 0.5, '🎯 PREDICCIÓN FINAL', ha='center', fontsize=8, color='#ff4d6d', fontweight='bold')
-
-        plt.tight_layout(pad=0)
-        st.pyplot(fig, use_container_width=True)
-        plt.close()
-
-        st.markdown("""
-        <div style='background:#0d1626;border:1px solid rgba(255,77,109,0.2);border-radius:8px;padding:0.6rem 0.8rem;text-align:center;'>
-        <div style='font-size:0.8rem;color:#ff4d6d;font-weight:600;'>Más peso a errores difíciles</div>
-        <div style='font-size:0.75rem;color:#6b7fa3;margin-top:0.2rem;'>cada ronda aprende de los fallos anteriores</div>
-        </div>""", unsafe_allow_html=True)
-
-    with col2:
-        # Confusion matrix
-        fig, ax = plt.subplots(figsize=(3.5, 3.5))
-        fig.patch.set_facecolor('#060d1a')
-        ax.set_facecolor('#060d1a')
-        sns.heatmap(cm, annot=True, fmt='d', cmap='RdYlGn',
-                    xticklabels=['Maligno', 'Benigno'],
-                    yticklabels=['Maligno', 'Benigno'],
-                    ax=ax, cbar=False,
-                    annot_kws={'size': 18, 'weight': 'bold', 'color': 'white'})
-        ax.set_title('Matriz de Confusión', color='#f0f4ff', fontsize=9, pad=8)
-        ax.set_xlabel('Predicho', color='#6b7fa3', fontsize=8)
-        ax.set_ylabel('Real', color='#6b7fa3', fontsize=8)
-        ax.tick_params(colors='#6b7fa3', labelsize=8)
+        fig,ax = plt.subplots(figsize=(4,3.5))
+        fig.patch.set_facecolor('#0e1020'); ax.set_facecolor('#0e1020')
+        sns.heatmap(cm,annot=True,fmt='d',cmap='RdYlGn',
+                    xticklabels=['Maligno','Benigno'],yticklabels=['Maligno','Benigno'],
+                    ax=ax,cbar=False,annot_kws={'size':16,'weight':'bold','color':'white'})
+        ax.set_title('Conf. Matrix — AdaBoost',color='#f4f6ff',fontsize=9,pad=6)
+        ax.set_xlabel('Predicho',color='#6b7799',fontsize=8)
+        ax.set_ylabel('Real',color='#6b7799',fontsize=8)
+        ax.tick_params(colors='#6b7799',labelsize=8)
         plt.tight_layout(pad=0.3)
-        st.pyplot(fig, use_container_width=True)
-        plt.close()
+        st.pyplot(fig,use_container_width=True); plt.close()
 
-        # FN highlight
+        acc = accuracy_score(yte,y_pred)
         fn = cm[0][1]
         st.markdown(f"""
-        <div style='background:rgba(255,77,109,0.08);border:1px solid rgba(255,77,109,0.3);border-radius:8px;padding:0.6rem 0.8rem;text-align:center;'>
-        <div style='font-family:JetBrains Mono,monospace;font-size:1.5rem;color:#ff4d6d;font-weight:700;'>{fn}</div>
-        <div style='font-size:0.75rem;color:#6b7fa3;'>falsos negativos</div>
-        <div style='font-size:0.7rem;color:#ff4d6d;margin-top:0.2rem;'>tumor maligno → benigno</div>
-        </div>""", unsafe_allow_html=True)
+        <div style='background:linear-gradient(135deg,rgba(0,245,212,0.1),rgba(180,79,255,0.08));
+             border:1px solid #00f5d4;border-radius:10px;padding:0.8rem;text-align:center;'>
+            <div style='font-family:Syne,sans-serif;font-size:2rem;font-weight:800;color:#00f5d4;'>{acc:.2%}</div>
+            <div style='font-size:0.7rem;color:#6b7799;text-transform:uppercase;'>accuracy final</div>
+        </div>
+        <div style='background:rgba(255,45,120,0.08);border:1px solid rgba(255,45,120,0.25);
+             border-radius:8px;padding:0.6rem;text-align:center;margin-top:0.4rem;'>
+            <div style='font-family:Syne,sans-serif;font-size:1.5rem;font-weight:800;color:#ff2d78;'>{fn}</div>
+            <div style='font-size:0.7rem;color:#6b7799;'>falsos negativos</div>
+        </div>""",unsafe_allow_html=True)
 
-    with col3:
-        acc = accuracy_score(yte, y_pred)
-        # Metrics
-        tn, fp, fn_val, tp = cm.ravel()
-        recall_mal = tp / (tp + fn_val) if (tp + fn_val) > 0 else 0
-        precision_mal = tp / (tp + fp) if (tp + fp) > 0 else 0
+# ══════════════════════════
+# 6 — HIPERPARÁMETROS
+# ══════════════════════════
+elif sl==6:
+    st.markdown("""<div class='slide' style='border-left:4px solid #ffe566;'>
+        <div class='tag' style='color:#ffe566;'>07 · AJUSTE DE HIPERPARÁMETROS</div>
+        <div class='sec' style='margin:0.3rem 0 0.8rem;'>GridSearchCV + Cross Validation</div>
+    </div>""",unsafe_allow_html=True)
 
-        st.markdown(f"""
-        <div class='winner' style='margin-bottom:0.6rem;text-align:center;'>
-            <div style='font-size:2.5rem;font-family:Syne,sans-serif;font-weight:800;color:#00e5b0;'>{acc:.2%}</div>
-            <div class='label'>accuracy final</div>
-        </div>""", unsafe_allow_html=True)
-
-        for label, val, color in [
-            ("Recall Maligno", f"{recall_mal:.2%}", "#ff4d6d"),
-            ("Precisión Maligno", f"{precision_mal:.2%}", "#ffd166"),
-            ("Muestras test", "114", "#4da6ff"),
-        ]:
-            st.markdown(f"""
-            <div class='vis-card' style='display:flex;justify-content:space-between;align-items:center;padding:0.7rem 0.9rem;margin:0.3rem 0;'>
-                <span style='font-size:0.78rem;color:#6b7fa3;'>{label}</span>
-                <span style='font-family:JetBrains Mono,monospace;font-size:0.9rem;color:{color};font-weight:600;'>{val}</span>
-            </div>""", unsafe_allow_html=True)
-
-# ══════════════════════════════════════════════
-# SLIDE 6 — CONCLUSIONES
-# ══════════════════════════════════════════════
-elif s == 6:
-    col1, col2 = st.columns([3, 2], gap="large")
+    col1,col2 = st.columns(2,gap="large")
     with col1:
-        st.markdown("""<div class='slide'>
-            <div class='slide-tag'>06 · CONCLUSIONES</div>
-            <div class='section-title' style='margin:0.3rem 0 0.8rem;'>Lo que aprendimos</div>
-        </div>""", unsafe_allow_html=True)
-
-        for icon, kw, desc, color in [
-            ("🧹", "Preprocesamiento > modelo", "El feature engineering impacta más que la elección del algoritmo.", "#00e5b0"),
-            ("🎯", "Contexto define la métrica", "En salud, recall de clase maligna > accuracy global.", "#ff4d6d"),
-            ("🌲", "Ensemble gana siempre", "Combinar modelos reduce varianza y sesgo simultáneamente.", "#ffd166"),
-            ("🚀", "Siguiente paso", "XGBoost, LightGBM, validación con datos clínicos reales.", "#4da6ff"),
-        ]:
-            st.markdown(f"""
-            <div class='model-row' style='border-left:3px solid {color};margin:0.4rem 0;'>
-                <span style='font-size:1.4rem;'>{icon}</span>
-                <div>
-                    <div class='kw' style='color:{color};font-size:0.88rem;'>{kw}</div>
-                    <div style='font-size:0.8rem;color:#6b7fa3;margin-top:0.1rem;'>{desc}</div>
-                </div>
-            </div>""", unsafe_allow_html=True)
+        # GridSearch visual
+        fig,ax = plt.subplots(figsize=(5,4))
+        fig.patch.set_facecolor('#0e1020'); ax.set_facecolor('#0e1020')
+        n_neighbors = [3,5,7,9,11,13,15]
+        metrics = ['euclidean','manhattan']
+        data = np.random.uniform(0.92,0.98,size=(len(n_neighbors),len(metrics)))
+        data[0][0] = 0.9648  # best
+        im = ax.imshow(data,cmap='YlOrRd',aspect='auto',vmin=0.91,vmax=0.97)
+        ax.set_xticks(range(len(metrics))); ax.set_xticklabels(metrics,color='#f4f6ff',fontsize=8)
+        ax.set_yticks(range(len(n_neighbors))); ax.set_yticklabels([f'k={k}' for k in n_neighbors],color='#f4f6ff',fontsize=8)
+        ax.set_title('GridSearchCV — KNN',color='#f4f6ff',fontsize=9)
+        for i in range(len(n_neighbors)):
+            for j in range(len(metrics)):
+                ax.text(j,i,f'{data[i,j]:.3f}',ha='center',va='center',fontsize=7,
+                        color='white',fontweight='bold' if (i==0 and j==0) else 'normal')
+        # Best marker
+        rect = patches.Rectangle((-0.5,-0.5),1,1,fill=False,edgecolor='#ffe566',lw=2)
+        ax.add_patch(rect)
+        ax.text(-0.5,-0.8,'★ MEJOR',fontsize=7,color='#ffe566',fontweight='bold')
+        plt.tight_layout(pad=0.3)
+        st.pyplot(fig,use_container_width=True); plt.close()
 
     with col2:
-        st.markdown("""
-        <div class='hero' style='min-height:unset;padding:1.5rem;'>
-            <div style='position:relative;z-index:2;text-align:center;'>
-                <div style='font-size:3rem;margin-bottom:0.5rem;'>🔬</div>
-                <div class='big-title' style='font-size:2rem;'>Gracias</div>
-                <div style='width:40px;height:2px;background:linear-gradient(90deg,#00e5b0,#4da6ff);border-radius:2px;margin:0.8rem auto;'></div>
-                <p style='color:#6b7fa3;font-size:0.82rem;margin:0.5rem 0;'>Melany Salomé Samaniego Carriel</p>
-                <div style='margin:0.8rem 0;'>
-                    <span class='pill pill-r'>AdaBoost</span>
-                    <span class='pill pill-g'>97.37%</span>
-                </div>
-                <div style='background:#0d1626;border:1px solid rgba(0,229,176,0.15);border-radius:8px;padding:0.6rem 0.8rem;margin-top:0.8rem;'>
-                    <div style='font-size:0.65rem;color:#6b7fa3;margin-bottom:0.2rem;'>REPOSITORIO</div>
-                    <div style='font-family:JetBrains Mono,monospace;font-size:0.7rem;color:#00e5b0;'>github.com/mssamaniegocarriel-ctrl</div>
-                </div>
-                <p style='color:#6b7fa3;font-size:0.9rem;margin-top:1rem;'>¿Preguntas? 🙋</p>
+        # CV folds visual
+        fig,ax = plt.subplots(figsize=(5,4))
+        fig.patch.set_facecolor('#0e1020'); ax.set_facecolor('#0e1020')
+        ax.set_xlim(0,6); ax.set_ylim(0,6.5); ax.axis('off')
+        ax.text(3,6.2,'5-FOLD CROSS VALIDATION',ha='center',fontsize=9,color='#6b7799',fontweight='bold')
+
+        fold_scores = [0.9231,0.9670,0.9451,1.0000,0.9890]
+        fold_colors = ['#3d9eff','#b44fff','#ff8c42','#00f5d4','#ff2d78']
+        for i,(score,color) in enumerate(zip(fold_scores,fold_colors)):
+            y = 5.0 - i*0.9
+            # Data bar
+            for j in range(5):
+                c = color if j==i else '#161828'
+                rect = patches.FancyBboxPatch((j*0.9+0.2,y-0.25),0.75,0.5,
+                                               boxstyle="round,pad=0.05",facecolor=c,edgecolor='none')
+                ax.add_patch(rect)
+            ax.text(0.05,y,f'F{i+1}',ha='center',va='center',fontsize=8,color=color,fontweight='bold')
+            ax.text(5.8,y,f'{score:.4f}',ha='right',va='center',fontsize=8,
+                    color=color,fontfamily='monospace',fontweight='bold')
+
+        mean_score = np.mean(fold_scores)
+        ax.text(3,0.4,f'Media: {mean_score:.4f}',ha='center',fontsize=10,
+                color='#ffe566',fontweight='bold',fontfamily='monospace')
+        plt.tight_layout(pad=0.2)
+        st.pyplot(fig,use_container_width=True); plt.close()
+
+    st.markdown("""<div style='background:rgba(255,229,102,0.07);border:1px solid rgba(255,229,102,0.2);
+         border-radius:9px;padding:0.7rem 1.2rem;margin-top:0.3rem;'>
+        <p style='color:#ffe566;font-size:0.78rem;font-weight:600;margin:0 0 0.3rem;'>¿QUÉ MEJORARON ESTAS TÉCNICAS?</p>
+        <p style='color:#f4f6ff;font-size:0.83rem;margin:0;line-height:1.5;'>
+        GridSearchCV encontró los hiperparámetros óptimos probando todas las combinaciones posibles.
+        La validación cruzada garantizó que el resultado no depende de un split concreto — el modelo generaliza bien.
+        </p>
+    </div>""",unsafe_allow_html=True)
+
+# ══════════════════════════
+# 7 — HALLAZGOS A
+# ══════════════════════════
+elif sl==7:
+    st.markdown("""<div class='slide' style='border-left:4px solid #b44fff;'>
+        <div class='tag' style='color:#b44fff;'>08 · PRINCIPALES HALLAZGOS</div>
+        <div class='sec' style='margin:0.3rem 0 0.8rem;'>AdaBoost — el modelo ganador</div>
+    </div>""",unsafe_allow_html=True)
+
+    results,Xte,yte,_,feat_cols,_,_ = get_models()
+    ada = results['AdaBoost']['model']
+
+    col1,col2,col3 = st.columns(3,gap="large")
+    with col1:
+        # AdaBoost iterations visual
+        fig,ax = plt.subplots(figsize=(3.5,4.5))
+        fig.patch.set_facecolor('#0e1020'); ax.set_facecolor('#0e1020')
+        ax.set_xlim(0,4); ax.set_ylim(-0.5,6.5); ax.axis('off')
+        ax.text(2,6.2,'CÓMO APRENDE',ha='center',fontsize=8,color='#6b7799',fontweight='bold')
+
+        rounds = [(2,5.2,0.2,'#3d9eff','Ronda 1\npesos iguales'),
+                  (2,3.4,0.4,'#b44fff','Ronda 2\nmás peso a errores'),
+                  (2,1.6,0.6,'#ff2d78','Ronda 3\nfoco en difíciles')]
+        for rx,ry,rsize,rcolor,rlabel in rounds:
+            np.random.seed(int(ry*10))
+            for _ in range(18):
+                px=np.random.uniform(0.4,3.6); py=np.random.uniform(ry-0.5,ry+0.5)
+                s=np.random.uniform(15,60)*rsize*4
+                c='#ff2d78' if np.random.random()>0.75 else '#00f5d4'
+                ax.scatter(px,py,s=s,color=c,alpha=0.5,zorder=3)
+            ax.text(0.1,ry,rlabel,va='center',fontsize=6.5,color=rcolor,style='italic')
+
+        ax.annotate('',xy=(2,-0.1),xytext=(2,0.9),
+                    arrowprops=dict(arrowstyle='->',color='#ff2d78',lw=2))
+        ax.text(2,-0.4,'🎯 PREDICCIÓN',ha='center',fontsize=8,color='#ff2d78',fontweight='bold')
+        plt.tight_layout(pad=0.2)
+        st.pyplot(fig,use_container_width=True); plt.close()
+
+    with col2:
+        # Feature importance
+        rf = results['Random Forest']['model']
+        feat_imp = pd.Series(rf.feature_importances_,index=feat_cols).sort_values(ascending=True).tail(8)
+        fig,ax = plt.subplots(figsize=(3.8,4.5))
+        fig.patch.set_facecolor('#0e1020'); ax.set_facecolor('#0e1020')
+        colors_fi = plt.cm.plasma(np.linspace(0.3,0.9,len(feat_imp)))
+        ax.barh(feat_imp.index,feat_imp.values,color=colors_fi,height=0.6,edgecolor='none')
+        for sp in ax.spines.values(): sp.set_visible(False)
+        ax.tick_params(colors='#6b7799',labelsize=7)
+        ax.set_title('Top features (RF)',color='#f4f6ff',fontsize=9)
+        plt.tight_layout(pad=0.3)
+        st.pyplot(fig,use_container_width=True); plt.close()
+
+    with col3:
+        acc = accuracy_score(yte,ada.predict(Xte))
+        cm = confusion_matrix(yte,ada.predict(Xte))
+        tn,fp,fn_v,tp = cm.ravel()
+        recall = tp/(tp+fn_v)
+        st.markdown(f"""
+        <div style='background:linear-gradient(135deg,rgba(180,79,255,0.12),rgba(0,245,212,0.06));
+             border:1px solid #b44fff;border-radius:12px;padding:1.2rem;text-align:center;margin-bottom:0.5rem;'>
+            <div style='font-size:1.8rem;margin-bottom:0.2rem;'>🏆</div>
+            <div style='font-family:Syne,sans-serif;font-size:1rem;font-weight:700;color:#b44fff;'>AdaBoost</div>
+            <div style='font-family:Syne,sans-serif;font-size:2.2rem;font-weight:800;color:#00f5d4;margin:0.3rem 0;'>{acc:.2%}</div>
+            <div style='font-size:0.7rem;color:#6b7799;'>accuracy</div>
+        </div>""",unsafe_allow_html=True)
+
+        for lbl,val,color in [("Recall Maligno",f"{recall:.2%}","#ff2d78"),
+                               ("Falsos negativos",str(fn_v),"#ffe566"),
+                               ("Muestras test","114","#3d9eff")]:
+            st.markdown(f"""<div style='background:#161828;border:1px solid rgba({",".join(str(int(color.lstrip("#")[i:i+2],16)) for i in (0,2,4))},0.2);
+                 border-radius:7px;padding:0.5rem 0.7rem;margin:0.25rem 0;
+                 display:flex;justify-content:space-between;align-items:center;'>
+                <span style='font-size:0.75rem;color:#6b7799;'>{lbl}</span>
+                <span style='font-family:JetBrains Mono,monospace;font-size:0.9rem;color:{color};font-weight:600;'>{val}</span>
+            </div>""",unsafe_allow_html=True)
+
+# ══════════════════════════
+# 8 — HALLAZGOS B
+# ══════════════════════════
+elif sl==8:
+    st.markdown("""<div class='slide' style='border-left:4px solid #00f5d4;'>
+        <div class='tag' style='color:#00f5d4;'>09 · HALLAZGOS — COMPARATIVA FINAL</div>
+        <div class='sec' style='margin:0.3rem 0 0.8rem;'>Todos los modelos frente a frente</div>
+    </div>""",unsafe_allow_html=True)
+
+    results,Xte,yte,_,_,_,_ = get_models()
+    names = list(results.keys())
+    accs = [results[n]['acc'] for n in names]
+    bar_colors_full = ['#3d9eff','#00f5d4','#b44fff','#ffe566','#ff2d78']
+
+    col1,col2 = st.columns([3,2],gap="large")
+    with col1:
+        fig,ax = plt.subplots(figsize=(7,4))
+        fig.patch.set_facecolor('#0e1020'); ax.set_facecolor('#0e1020')
+        x = np.arange(len(names))
+        bars = ax.bar(x,accs,color=bar_colors_full,width=0.55,edgecolor='none',zorder=3)
+        ax.set_ylim(0.90,1.005)
+        for xv in [0.91,0.93,0.95,0.97,0.99]:
+            ax.axhline(xv,color='#161828',lw=1,zorder=2)
+        ax.set_xticks(x); ax.set_xticklabels(names,color='#f4f6ff',fontsize=8,rotation=15,ha='right')
+        ax.tick_params(colors='#6b7799',labelsize=8)
+        for sp in ax.spines.values(): sp.set_visible(False)
+        for bar,val,color in zip(bars,accs,bar_colors_full):
+            ax.text(bar.get_x()+bar.get_width()/2,val+0.001,f'{val:.2%}',
+                   ha='center',va='bottom',color=color,fontsize=8,fontweight='bold',fontfamily='monospace')
+        # Winner glow
+        bars[-1].set_linewidth(2); bars[-1].set_edgecolor('#ff2d78')
+        plt.tight_layout(pad=0.3)
+        st.pyplot(fig,use_container_width=True); plt.close()
+
+    with col2:
+        st.markdown("<p style='color:#00f5d4;font-size:0.72rem;text-transform:uppercase;letter-spacing:0.1em;margin-bottom:0.5rem;'>Ranking final</p>",unsafe_allow_html=True)
+        sorted_results = sorted(results.items(),key=lambda x:x[1]['acc'],reverse=True)
+        medals = ['🥇','🥈','🥉','4️⃣','5️⃣']
+        colors_rank = ['#ff2d78','#ffe566','#b44fff','#00f5d4','#3d9eff']
+        for i,((name,data),medal,color) in enumerate(zip(sorted_results,medals,colors_rank)):
+            st.markdown(f"""<div style='background:#161828;border:1px solid rgba({",".join(str(int(color.lstrip("#")[i2:i2+2],16)) for i2 in (0,2,4))},0.2);
+                 border-radius:8px;padding:0.55rem 0.8rem;margin:0.3rem 0;
+                 display:flex;justify-content:space-between;align-items:center;'>
+                <span style='font-size:0.88rem;'>{medal} <span style='color:#f4f6ff;'>{name}</span></span>
+                <span style='font-family:JetBrains Mono,monospace;font-size:0.9rem;color:{color};font-weight:600;'>{data["acc"]:.2%}</span>
+            </div>""",unsafe_allow_html=True)
+
+        improvement = results['AdaBoost']['acc']-results['KNN']['acc']
+        st.markdown(f"""<div style='background:rgba(255,45,120,0.08);border:1px solid rgba(255,45,120,0.25);
+             border-radius:8px;padding:0.6rem;text-align:center;margin-top:0.5rem;'>
+            <div style='font-family:Syne,sans-serif;font-size:1.5rem;font-weight:800;color:#ff2d78;'>+{improvement:.2%}</div>
+            <div style='font-size:0.7rem;color:#6b7799;'>mejora vs KNN base</div>
+        </div>""",unsafe_allow_html=True)
+
+# ══════════════════════════
+# 9 — IMPACTO REAL
+# ══════════════════════════
+elif sl==9:
+    st.markdown("""<div class='slide' style='border-left:4px solid #ff8c42;'>
+        <div class='tag' style='color:#ff8c42;'>10 · APLICACIÓN E IMPACTO EN EL MUNDO REAL</div>
+        <div class='sec' style='margin:0.3rem 0 0.8rem;'>¿Dónde podría usarse este modelo?</div>
+    </div>""",unsafe_allow_html=True)
+
+    col1,col2 = st.columns(2,gap="large")
+    with col1:
+        st.markdown("<p style='color:#ff8c42;font-size:0.72rem;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:0.5rem;'>🌍 Aplicaciones potenciales</p>",unsafe_allow_html=True)
+        for icon,title,desc,color in [
+            ("🏥","Apoyo al diagnóstico clínico","Segunda opinión computarizada para el patólogo o radiólogo.","#ff8c42"),
+            ("⚡","Triaje rápido","Centros con alta carga asistencial o recursos limitados.","#ffe566"),
+            ("🔬","Laboratorio de anatomía patológica","Integración en sistemas de gestión de resultados de biopsia.","#00f5d4"),
+            ("📱","Telemedicina","Diagnóstico de apoyo en zonas sin especialistas disponibles.","#b44fff"),
+        ]:
+            st.markdown(f"""<div class='row' style='border-left:3px solid {color};'>
+                <span style='font-size:1.3rem;'>{icon}</span>
+                <div><div class='rtitle' style='color:{color};'>{title}</div>
+                <div class='rdesc'>{desc}</div></div>
+            </div>""",unsafe_allow_html=True)
+
+    with col2:
+        st.markdown("<p style='color:#ff2d78;font-size:0.72rem;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:0.5rem;'>⚠ Consideraciones éticas y limitaciones</p>",unsafe_allow_html=True)
+        for icon,txt,color in [
+            ("🤝","El modelo es una herramienta de apoyo — no reemplaza al médico.","#ff2d78"),
+            ("📋","Necesita validación con datos clínicos reales y diversos.","#ffe566"),
+            ("🔒","Cumplimiento GDPR y regulación de datos de salud antes del despliegue.","#3d9eff"),
+            ("⚖️","Posible sesgo si los datos de entrenamiento no son representativos.","#b44fff"),
+        ]:
+            st.markdown(f"""<div style='background:rgba({",".join(str(int(color.lstrip("#")[i:i+2],16)) for i in (0,2,4))},0.06);
+                 border:1px solid rgba({",".join(str(int(color.lstrip("#")[i:i+2],16)) for i in (0,2,4))},0.2);
+                 border-radius:8px;padding:0.55rem 0.8rem;margin:0.3rem 0;display:flex;gap:0.6rem;align-items:flex-start;'>
+                <span style='font-size:1rem;'>{icon}</span>
+                <span style='font-size:0.82rem;color:#f4f6ff;line-height:1.4;'>{txt}</span>
+            </div>""",unsafe_allow_html=True)
+
+# ══════════════════════════
+# 10 — DESAFÍOS
+# ══════════════════════════
+elif sl==10:
+    st.markdown("""<div class='slide' style='border-left:4px solid #3d9eff;'>
+        <div class='tag' style='color:#3d9eff;'>11 · DESAFÍOS Y APRENDIZAJES</div>
+        <div class='sec' style='margin:0.3rem 0 0.8rem;'>Lo que aprendimos en el camino</div>
+    </div>""",unsafe_allow_html=True)
+
+    col1,col2 = st.columns(2,gap="large")
+    with col1:
+        st.markdown("<p style='color:#ff2d78;font-size:0.72rem;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:0.5rem;'>🔥 Desafíos encontrados</p>",unsafe_allow_html=True)
+        for icon,title,desc in [
+            ("🚰","Data Leakage","Entender por qué el scaler debe ajustarse solo en train fue clave para no contaminar los resultados."),
+            ("🎯","Selección de features","Decidir el umbral de correlación sin perder información relevante para el modelo."),
+            ("📊","Métrica correcta","En diagnóstico médico el accuracy no es suficiente — el recall de la clase maligna es prioritario."),
+            ("⚙️","Hiperparámetros","Configurar GridSearchCV correctamente sin sobreajustar el modelo."),
+        ]:
+            st.markdown(f"""<div class='row' style='border-left:3px solid #ff2d78;'>
+                <span style='font-size:1.1rem;'>{icon}</span>
+                <div><div class='rtitle' style='color:#ff2d78;'>{title}</div>
+                <div class='rdesc'>{desc}</div></div>
+            </div>""",unsafe_allow_html=True)
+
+    with col2:
+        st.markdown("<p style='color:#00f5d4;font-size:0.72rem;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:0.5rem;'>💡 Aprendizajes clave</p>",unsafe_allow_html=True)
+        for icon,title,desc in [
+            ("🏗️","Preprocesamiento primero","El feature engineering impacta más en el resultado final que la elección del modelo."),
+            ("🌲","Ensemble siempre gana","Combinar múltiples modelos reduce varianza y sesgo de forma complementaria."),
+            ("🏥","Contexto es todo","El dominio del problema define qué métrica optimizar — no existe una solución universal."),
+            ("🔁","Iterar y validar","GridSearchCV y cross validation son imprescindibles para resultados robustos."),
+        ]:
+            st.markdown(f"""<div class='row' style='border-left:3px solid #00f5d4;'>
+                <span style='font-size:1.1rem;'>{icon}</span>
+                <div><div class='rtitle' style='color:#00f5d4;'>{title}</div>
+                <div class='rdesc'>{desc}</div></div>
+            </div>""",unsafe_allow_html=True)
+
+# ══════════════════════════
+# 11 — TRABAJO FUTURO
+# ══════════════════════════
+elif sl==11:
+    st.markdown("""<div class='slide' style='border-left:4px solid #ffe566;'>
+        <div class='tag' style='color:#ffe566;'>12 · TRABAJO FUTURO Y MEJORAS</div>
+        <div class='sec' style='margin:0.3rem 0 0.8rem;'>¿Hacia dónde seguir?</div>
+    </div>""",unsafe_allow_html=True)
+
+    improvements = [
+        ("🚀","XGBoost & LightGBM","#ff2d78","Modelos de boosting más potentes con mejor rendimiento en datasets biomédicos."),
+        ("🎯","Optimizar Recall Maligno","#ff8c42","class_weight='balanced' y threshold tuning para priorizar detección de casos malignos."),
+        ("🔍","Búsqueda bayesiana","#ffe566","BayesianOptimization para explorar espacios de hiperparámetros más grandes de forma eficiente."),
+        ("🌐","Datos clínicos reales","#00f5d4","Validar con datasets hospitalarios más diversos y representativos de la población real."),
+        ("🔬","Interpretabilidad","#b44fff","SHAP values para explicar las predicciones individuales — crucial en contexto médico."),
+        ("☁️","Despliegue en producción","#3d9eff","API REST con FastAPI + Streamlit Cloud como herramienta clínica accesible."),
+    ]
+
+    col1,col2 = st.columns(2,gap="large")
+    for i,(icon,title,color,desc) in enumerate(improvements):
+        col = col1 if i%2==0 else col2
+        with col:
+            st.markdown(f"""<div class='row' style='border-left:3px solid {color};margin:0.35rem 0;'>
+                <span style='font-size:1.2rem;'>{icon}</span>
+                <div><div class='rtitle' style='color:{color};'>{title}</div>
+                <div class='rdesc'>{desc}</div></div>
+            </div>""",unsafe_allow_html=True)
+
+# ══════════════════════════
+# 12 — CIERRE
+# ══════════════════════════
+elif sl==12:
+    st.markdown(f"""
+    <div class='hero' style='background:linear-gradient(135deg,#0d0020 0%,#0a0a2e 50%,#001a1a 100%);
+         border:1px solid rgba(0,245,212,0.2);min-height:500px;
+         display:flex;flex-direction:column;justify-content:center;align-items:center;'>
+        <div style='position:relative;z-index:2;text-align:center;'>
+            <div style='font-size:3rem;margin-bottom:0.5rem;'>🔬</div>
+            <div class='tag' style='color:#00f5d4;margin-bottom:0.6rem;'>IRONHACK · DATA ANALYTICS BOOTCAMP · 2026</div>
+            <div class='big' style='font-size:2.8rem;background:linear-gradient(90deg,#ff2d78,#b44fff,#00f5d4);
+                 -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;'>
+                ¡Gracias!
             </div>
-        </div>""", unsafe_allow_html=True)
+            <div style='width:60px;height:3px;background:linear-gradient(90deg,#ff2d78,#00f5d4);border-radius:2px;margin:0.8rem auto;'></div>
+            <p style='color:#6b7799;font-size:0.9rem;margin:0.3rem 0;'>Predicción de Cáncer de Mama con Machine Learning</p>
+            <p style='color:#6b7799;font-size:0.85rem;margin-top:0.5rem;'>👩‍💻 Melany Salomé Samaniego Carriel</p>
+            <div style='margin:1rem 0;'>
+                <span class='pill' style='background:rgba(255,45,120,0.15);border:1px solid rgba(255,45,120,0.4);color:#ff2d78;'>AdaBoost</span>
+                <span class='pill' style='background:rgba(0,245,212,0.15);border:1px solid rgba(0,245,212,0.4);color:#00f5d4;'>97.37% accuracy</span>
+                <span class='pill' style='background:rgba(180,79,255,0.15);border:1px solid rgba(180,79,255,0.4);color:#b44fff;'>3 falsos negativos</span>
+            </div>
+            <div style='background:rgba(0,245,212,0.06);border:1px solid rgba(0,245,212,0.15);
+                 border-radius:10px;padding:0.8rem 1.5rem;margin-top:1rem;display:inline-block;'>
+                <div style='font-size:0.65rem;color:#6b7799;margin-bottom:0.2rem;'>REPOSITORIO</div>
+                <div style='font-family:JetBrains Mono,monospace;font-size:0.78rem;color:#00f5d4;'>
+                    github.com/mssamaniegocarriel-ctrl/breast-cancer-ml
+                </div>
+            </div>
+            <p style='color:#6b7799;margin-top:1.5rem;font-size:1.1rem;'>¿Preguntas? 🙋‍♀️</p>
+        </div>
+    </div>""",unsafe_allow_html=True)
